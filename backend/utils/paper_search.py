@@ -5,18 +5,18 @@ from typing import List, Dict, Any
 
 async def query_arxiv(query: str, max_results: int = 10) -> List[Dict[str, Any]]:
     """
-    Queries arXiv API using the provided query string.
+    Queries arXiv API via HTTPS with follow_redirects=True.
     Returns parsed paper objects or empty list on failure.
     """
     if not query or not query.strip():
         return []
 
     encoded_query = urllib.parse.quote(query.strip())
-    url = f"http://export.arxiv.org/api/query?search_query=all:{encoded_query}&start=0&max_results={max_results}"
+    url = f"https://export.arxiv.org/api/query?search_query=all:{encoded_query}&start=0&max_results={max_results}"
     results = []
 
     try:
-        async with httpx.AsyncClient(verify=False, timeout=10.0) as client:
+        async with httpx.AsyncClient(verify=False, follow_redirects=True, timeout=10.0) as client:
             response = await client.get(url)
             if response.status_code == 200:
                 root = ET.fromstring(response.text)
@@ -38,8 +38,8 @@ async def query_arxiv(query: str, max_results: int = 10) -> List[Dict[str, Any]]
                         if name_elem is not None and name_elem.text:
                             authors.append(name_elem.text.strip())
 
-                    link = ""
                     pdf_link = ""
+                    link = ""
                     for l in entry.findall('atom:link', ns):
                         if l.attrib.get('type') == 'application/pdf':
                             pdf_link = l.attrib.get('href', '')
@@ -73,7 +73,7 @@ async def query_pubmed(query: str, max_results: int = 10) -> List[Dict[str, Any]
     results = []
 
     try:
-        async with httpx.AsyncClient(verify=False, timeout=10.0) as client:
+        async with httpx.AsyncClient(verify=False, follow_redirects=True, timeout=10.0) as client:
             search_res = await client.get(search_url)
             if search_res.status_code != 200:
                 return []
@@ -124,7 +124,6 @@ async def query_pubmed(query: str, max_results: int = 10) -> List[Dict[str, Any]
 async def query_academic_databases(query: str, source: str = "all") -> List[Dict[str, Any]]:
     """
     Unified academic paper search combining arXiv and PubMed query results dynamically.
-    Returns dynamic paper results or an empty list if none match.
     """
     if not query or not query.strip():
         return []
